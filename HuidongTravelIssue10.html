@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>惠东旅游杂志第10期</title>
+    <style>
+        /* 全局样式重置 */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
+            background-color: #f0f0f0;
+            color: #333;
+        }
+
+        /* 整体容器 - 适配长目录+图片展示 */
+        .ebook-container {
+            max-width: 1400px;
+            margin: 0 auto;
+            display: flex;
+            min-height: 100vh;
+        }
+
+        /* 目录侧边栏 - 优化长目录滚动体验 */
+        .ebook-sidebar {
+            width: 280px;
+            background-color: #fff;
+            padding: 20px;
+            border-right: 1px solid #eee;
+            overflow-y: auto;
+            max-height: 100vh;
+        }
+
+        .sidebar-title {
+            font-size: 18px;
+            font-weight: bold;
+            margin-bottom: 20px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid #eee;
+        }
+
+        /* 目录分组标题 */
+        .chapter-group-title {
+            font-size: 14px;
+            color: #999;
+            margin: 15px 0 8px 8px;
+            font-weight: normal;
+        }
+
+        .chapter-list {
+            list-style: none;
+        }
+
+        .chapter-item {
+            margin-bottom: 6px;
+        }
+
+        .chapter-link {
+            text-decoration: none;
+            color: #666;
+            padding: 6px 10px;
+            display: block;
+            border-radius: 4px;
+            font-size: 14px;
+            transition: all 0.3s;
+        }
+
+        .chapter-link:hover, .chapter-link.active {
+            background-color: #e8f4f8;
+            color: #2f80ed;
+        }
+
+        /* 图片阅读区 - 核心优化 */
+        .ebook-content {
+            flex: 1;
+            padding: 20px 40px;
+            background-color: #fff;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* 杂志图片容器 - 适配不同设备 */
+        .magazine-img {
+            max-width: 100%;
+            max-height: 80vh;
+            object-fit: contain;
+            border: 1px solid #eee;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+        }
+
+        /* 图片加载提示 */
+        .img-loading {
+            font-size: 16px;
+            color: #999;
+            padding: 40px;
+        }
+
+        /* 页码提示 */
+        .page-info {
+            font-size: 14px;
+            color: #666;
+            margin-bottom: 15px;
+        }
+
+        /* 控制区（翻页按钮） */
+        .ebook-controls {
+            width: 100%;
+            display: flex;
+            justify-content: space-between;
+            margin-top: 20px;
+            padding-top: 20px;
+            border-top: 1px solid #eee;
+        }
+
+        .control-btn {
+            padding: 12px 24px;
+            font-size: 16px;
+            background-color: #2f80ed;
+            color: #fff;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .control-btn:hover {
+            background-color: #1e6fdb;
+        }
+
+        .control-btn:disabled {
+            background-color: #ccc;
+            cursor: not-allowed;
+        }
+
+        /* 响应式适配（手机/平板） */
+        @media (max-width: 768px) {
+            .ebook-container {
+                flex-direction: column;
+            }
+
+            .ebook-sidebar {
+                width: 100%;
+                height: 200px;
+                border-right: none;
+                border-bottom: 1px solid #eee;
+            }
+
+            .ebook-content {
+                padding: 15px 15px;
+            }
+
+            .magazine-img {
+                max-height: 70vh;
+            }
+
+            .control-btn {
+                padding: 10px 20px;
+                font-size: 14px;
+            }
+        }
+
+        /* 大屏适配（电脑） */
+        @media (min-width: 1200px) {
+            .magazine-img {
+                max-width: 90%;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="ebook-container">
+        <!-- 目录侧边栏 -->
+        <div class="ebook-sidebar">
+            <h3 class="sidebar-title">杂志目录</h3>
+            <div id="chapterListContainer">
+                <!-- 目录由JS动态生成 -->
+            </div>
+        </div>
+
+        <!-- 图片阅读区 -->
+        <div class="ebook-content">
+            <div class="page-info" id="pageInfo">第1页 / 共102页</div>
+            <div class="img-loading" id="imgLoading">加载中...</div>
+            <img src="" alt="" class="magazine-img" id="magazineImg" style="display: none;">
+            
+            <div class="ebook-controls">
+                <button class="control-btn" id="prevBtn" disabled>上一页</button>
+                <button class="control-btn" id="nextBtn">下一页</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 1. 杂志核心配置
+        const magazineConfig = {
+            // 固定页配置（封面、作者、刊首、目录、刊尾、封底）
+            fixedPages: {
+                1: { title: "封面", imgSrc: "cover.jpg" },
+                2: { title: "作者信息", imgSrc: "author.jpg" },
+                3: { title: "刊首", imgSrc: "preface.jpg" },
+                4: { title: "目录", imgSrc: "catalog.jpg" },
+                101: { title: "刊尾", imgSrc: "postscript.jpg" },
+                102: { title: "封底", imgSrc: "backcover.jpg" }
+            },
+            // 总页数（修正后为102页）
+            totalPages: 102
+        };
+
+        // 2. 内容页配置（已添加第88页，修正所有页码）
+        const contentPages = [
+            { page: 5, title: "第5页", imgSrc: "content5.jpg" },
+            { page: 6, title: "第6页", imgSrc: "content6.jpg" },
+            { page: 7, title: "第7页", imgSrc: "content7.jpg" },
+            { page: 8, title: "第8页", imgSrc: "content8.jpg" },
+            { page: 9, title: "第9页", imgSrc: "content9.jpg" },
+            { page: 10, title: "第10页", imgSrc: "content10.jpg" },
+            { page: 11, title: "第11页", imgSrc: "content11.jpg" },
+            { page: 12, title: "第12-13页", imgSrc: "content12and13.jpg" },
+            { page: 13, title: "第14页", imgSrc: "content14.jpg" },
+            { page: 14, title: "第15页", imgSrc: "content15.jpg" },
+            { page: 15, title: "第16页", imgSrc: "content16.jpg" },
+            { page: 16, title: "第17页", imgSrc: "content17.jpg" },
+            { page: 17, title: "第18页", imgSrc: "content18.jpg" },
+            { page: 18, title: "第19页", imgSrc: "content19.jpg" },
+            { page: 19, title: "第20页", imgSrc: "content20.jpg" },
+            { page: 20, title: "第21页", imgSrc: "content21.jpg" },
+            { page: 21, title: "第22页", imgSrc: "content22.jpg" },
+            { page: 22, title: "第23页", imgSrc: "content23.jpg" },
+            { page: 23, title: "第24-25页", imgSrc: "content24and25.jpg" },
+            { page: 24, title: "第26-27页", imgSrc: "content26and27.jpg" },
+            { page: 25, title: "第28页", imgSrc: "content28.jpg" },
+            { page: 26, title: "第29页", imgSrc: "content29.jpg" },
+            { page: 27, title: "第30页", imgSrc: "content30.jpg" },
+            { page: 28, title: "第31页", imgSrc: "content31.jpg" },
+            { page: 29, title: "第32页", imgSrc: "content32.jpg" },
+            { page: 30, title: "第33页", imgSrc: "content33.jpg" },
+            { page: 31, title: "第34页", imgSrc: "content34.jpg" },
+            { page: 32, title: "第35页", imgSrc: "content35.jpg" },
+            { page: 33, title: "第36-37页", imgSrc: "content36and37.jpg" },
+            { page: 34, title: "第38页", imgSrc: "content38.jpg" },
+            { page: 35, title: "第39页", imgSrc: "content39.jpg" },
+            { page: 36, title: "第40页", imgSrc: "content40.jpg" },
+            { page: 37, title: "第41页", imgSrc: "content41.jpg" },
+            { page: 38, title: "第42页", imgSrc: "content42.jpg" },
+            { page: 39, title: "第43页", imgSrc: "content43.jpg" },
+            { page: 40, title: "第44页", imgSrc: "content44.jpg" },
+            { page: 41, title: "第45页", imgSrc: "content45.jpg" },
+            { page: 42, title: "第46页", imgSrc: "content46.jpg" },
+            { page: 43, title: "第47页", imgSrc: "content47.jpg" },
+            { page: 44, title: "第48页", imgSrc: "content48.jpg" },
+            { page: 45, title: "第49页", imgSrc: "content49.jpg" },
+            { page: 46, title: "第50页", imgSrc: "content50.jpg" },
+            { page: 47, title: "第51页", imgSrc: "content51.jpg" },
+            { page: 48, title: "第52-53页", imgSrc: "content52and53.jpg" },
+            { page: 49, title: "第54页", imgSrc: "content54.jpg" },
+            { page: 50, title: "第55页", imgSrc: "content55.jpg" },
+            { page: 51, title: "第56页", imgSrc: "content56.jpg" },
+            { page: 52, title: "第57页", imgSrc: "content57.jpg" },
+            { page: 53, title: "第58页", imgSrc: "content58.jpg" },
+            { page: 54, title: "第59页", imgSrc: "content59.jpg" },
+            { page: 55, title: "第60页", imgSrc: "content60.jpg" },
+            { page: 56, title: "第61页", imgSrc: "content61.jpg" },
+            { page: 57, title: "第62页", imgSrc: "content62.jpg" },
+            { page: 58, title: "第63页", imgSrc: "content63.jpg" },
+            { page: 59, title: "第64页", imgSrc: "content64.jpg" },
+            { page: 60, title: "第65页", imgSrc: "content65.jpg" },
+            { page: 61, title: "第66页", imgSrc: "content66.jpg" },
+            { page: 62, title: "第67页", imgSrc: "content67.jpg" },
+            { page: 63, title: "第68页", imgSrc: "content68.jpg" },
+            { page: 64, title: "第69页", imgSrc: "content69.jpg" },
+            { page: 65, title: "第70-71页", imgSrc: "content70and71.jpg" },
+            { page: 66, title: "第72页", imgSrc: "content72.jpg" },
+            { page: 67, title: "第73页", imgSrc: "content73.jpg" },
+            { page: 68, title: "第74页", imgSrc: "content74.jpg" },
+            { page: 69, title: "第75页", imgSrc: "content75.jpg" },
+            { page: 70, title: "第76页", imgSrc: "content76.jpg" },
+            { page: 71, title: "第77页", imgSrc: "content77.jpg" },
+            { page: 72, title: "第78页", imgSrc: "content78.jpg" },
+            { page: 73, title: "第79页", imgSrc: "content79.jpg" },
+            { page: 74, title: "第80页", imgSrc: "content80.jpg" },
+            { page: 75, title: "第81页", imgSrc: "content81.jpg" },
+            { page: 76, title: "第82页", imgSrc: "content82.jpg" },
+            { page: 77, title: "第83页", imgSrc: "content83.jpg" },
+            { page: 78, title: "第84页", imgSrc: "content84.jpg" },
+            { page: 79, title: "第85页", imgSrc: "content85.jpg" },
+            { page: 80, title: "第86页", imgSrc: "content86.jpg" },
+            { page: 81, title: "第87页", imgSrc: "content87.jpg" },
+            { page: 82, title: "第88页", imgSrc: "content88.jpg" }, // 新增的第88页
+            { page: 83, title: "第89页", imgSrc: "content89.jpg" },
+            { page: 84, title: "第90页", imgSrc: "content90.jpg" },
+            { page: 85, title: "第91页", imgSrc: "content91.jpg" },
+            { page: 86, title: "第92页", imgSrc: "content92.jpg" },
+            { page: 87, title: "第93页", imgSrc: "content93.jpg" },
+            { page: 88, title: "第94-95页", imgSrc: "content94and95.jpg" },
+            { page: 89, title: "第96页", imgSrc: "content96.jpg" },
+            { page: 90, title: "第97页", imgSrc: "content97.jpg" },
+            { page: 91, title: "第98页", imgSrc: "content98.jpg" },
+            { page: 92, title: "第99页", imgSrc: "content99.jpg" },
+            { page: 93, title: "第100页", imgSrc: "content100.jpg" },
+            { page: 94, title: "第101页", imgSrc: "content101.jpg" },
+            { page: 95, title: "第102页", imgSrc: "content102.jpg" },
+            { page: 96, title: "第103页", imgSrc: "content103.jpg" },
+            { page: 97, title: "第104页", imgSrc: "content104.jpg" },
+            { page: 98, title: "第105页", imgSrc: "content105.jpg" },
+            { page: 99, title: "第106-107页", imgSrc: "content106and107.jpg" },
+            { page: 100, title: "第108页", imgSrc: "content108.jpg" }
+        ];
+
+        // 3. 构建完整杂志数据
+        let magazineData = {};
+        
+        // 添加固定页
+        for (const [pageNum, pageInfo] of Object.entries(magazineConfig.fixedPages)) {
+            magazineData[pageNum] = pageInfo;
+        }
+        
+        // 添加内容页
+        contentPages.forEach(page => {
+            magazineData[page.page] = {
+                title: page.title,
+                imgSrc: page.imgSrc
+            };
+        });
+
+        // 4. 全局变量
+        const totalChapters = magazineConfig.totalPages;
+        let currentChapter = 1;
+
+        // 5. 获取DOM元素
+        const chapterListContainer = document.getElementById('chapterListContainer');
+        const pageInfo = document.getElementById('pageInfo');
+        const imgLoading = document.getElementById('imgLoading');
+        const magazineImg = document.getElementById('magazineImg');
+        const prevBtn = document.getElementById('prevBtn');
+        const nextBtn = document.getElementById('nextBtn');
+
+        // 6. 动态生成目录（分组显示）
+        function generateChapterList() {
+            // 固定页HTML
+            const fixedPagesHtml = Object.entries(magazineConfig.fixedPages).map(([pageNum, pageInfo]) => `
+                <li class="chapter-item">
+                    <a href="javascript:;" class="chapter-link ${pageNum == 1 ? 'active' : ''}" data-chapter="${pageNum}">
+                        ${pageInfo.title}
+                    </a>
+                </li>
+            `).join('');
+
+            // 内容页HTML（按顺序生成）
+            const contentPagesHtml = contentPages.map(page => `
+                <li class="chapter-item">
+                    <a href="javascript:;" class="chapter-link" data-chapter="${page.page}">
+                        ${page.title}
+                    </a>
+                </li>
+            `).join('');
+
+            // 完整目录HTML
+            const chapterHtml = `
+                <ul class="chapter-list">
+                    <li class="chapter-group-title">基础页</li>
+                    ${fixedPagesHtml}
+                    
+                    <li class="chapter-group-title">杂志内容（第5-108页）</li>
+                    ${contentPagesHtml}
+                </ul>
+            `;
+            
+            chapterListContainer.innerHTML = chapterHtml;
+        }
+
+        // 7. 加载指定页码
+        function loadMagazinePage(pageNum) {
+            currentChapter = pageNum;
+            pageInfo.textContent = `第${pageNum}页 / 共${totalChapters}页`;
+            
+            imgLoading.style.display = "block";
+            magazineImg.style.display = "none";
+
+            const pageData = magazineData[pageNum];
+            if (!pageData) {
+                imgLoading.textContent = "页码错误，无对应内容";
+                return;
+            }
+
+            const img = new Image();
+            img.onload = function() {
+                magazineImg.src = pageData.imgSrc;
+                magazineImg.alt = pageData.title;
+                imgLoading.style.display = "none";
+                magazineImg.style.display = "block";
+            };
+            img.onerror = function() {
+                imgLoading.textContent = `加载失败：${pageData.title}（图片文件${pageData.imgSrc}不存在）`;
+            };
+            img.src = pageData.imgSrc;
+
+            // 更新目录选中状态
+            document.querySelectorAll('.chapter-link').forEach(link => {
+                link.classList.remove('active');
+                if (link.dataset.chapter == pageNum) {
+                    link.classList.add('active');
+                    link.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                }
+            });
+            
+            // 更新按钮状态
+            prevBtn.disabled = currentChapter === 1;
+            nextBtn.disabled = currentChapter === totalChapters;
+        }
+
+        // 8. 绑定事件
+        function bindEvents() {
+            // 目录点击
+            chapterListContainer.addEventListener('click', (e) => {
+                if (e.target.classList.contains('chapter-link')) {
+                    const pageNum = parseInt(e.target.dataset.chapter);
+                    loadMagazinePage(pageNum);
+                }
+            });
+
+            // 翻页按钮
+            prevBtn.addEventListener('click', () => {
+                if (currentChapter > 1) loadMagazinePage(currentChapter - 1);
+            });
+            nextBtn.addEventListener('click', () => {
+                if (currentChapter < totalChapters) loadMagazinePage(currentChapter + 1);
+            });
+
+            // 键盘翻页
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'ArrowLeft') prevBtn.click();
+                else if (e.key === 'ArrowRight') nextBtn.click();
+            });
+        }
+
+        // 9. 初始化
+        window.onload = function() {
+            generateChapterList();
+            bindEvents();
+            loadMagazinePage(1);
+        };
+    </script>
+</body>
+</html>
